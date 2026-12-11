@@ -1,0 +1,8 @@
+IRON MAN 3D — GAME LINKS
+========================
+
+Open on ANOTHER DEVICE (same Wi-Fi / LAN):
+http://192.168.1.39:8001/ironman_game.html?v=20261207b
+
+Open on THIS PC:
+http://127.0.0.1:8001/ironman_game.html?v=20261207b

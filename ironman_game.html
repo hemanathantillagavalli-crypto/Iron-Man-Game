@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+    <title>IRON MAN 3D — Stark Flight &amp; Combat Simulator</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            background: #040812;
+            color: #f1f5f9;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #viewport {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        #game-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: crosshair;
+        }
+
+        /* J.A.R.V.I.S. Top-Left Suit Telemetry HUD */
+        #jarvis-hud {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            background: rgba(7, 13, 24, 0.88);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 12px;
+            padding: 12px 16px;
+            z-index: 15;
+            min-width: 315px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(56, 189, 248, 0.08);
+        }
+
+        .hud-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .stark-badge {
+            background: linear-gradient(135deg, #b91c1c, #f59e0b);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 900;
+            padding: 3px 8px;
+            border-radius: 5px;
+            letter-spacing: 0.7px;
+        }
+
+        #hud-score {
+            font-size: 13px;
+            font-weight: 900;
+            color: #fbbf24;
+            font-family: monospace;
+        }
+
+        #hud-suit-name {
+            font-size: 14px;
+            font-weight: 800;
+            color: #38bdf8;
+            margin-top: 6px;
+        }
+
+        .meter-wrap {
+            margin-top: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .meter-head {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            font-weight: 700;
+            color: #94a3b8;
+        }
+
+        .meter-track {
+            height: 7px;
+            background: #0c1626;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid #1e293b;
+        }
+
+        .meter-fill {
+            height: 100%;
+            transition: width 0.1s ease;
+        }
+
+        .fill-hp {
+            background: linear-gradient(90deg, #dc2626, #fbbf24);
+        }
+
+        .fill-arc {
+            background: linear-gradient(90deg, #0284c7, #7dd3fc);
+        }
+
+        .flight-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .flight-stat {
+            background: #0b1424;
+            border: 1px solid #1a2d47;
+            border-radius: 6px;
+            padding: 5px 6px;
+            text-align: center;
+        }
+
+        .flight-stat span {
+            display: block;
+            font-size: 9px;
+            color: #64748b;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        .flight-stat strong {
+            font-size: 12px;
+            color: #38bdf8;
+            font-family: monospace;
+        }
+
+        /* Mission Tracker & Threat Meter */
+        #mission-tracker {
+            position: absolute;
+            top: 14px;
+            right: 610px;
+            width: 250px;
+            background: rgba(7, 13, 24, 0.88);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 10px;
+            padding: 9px 12px;
+            z-index: 15;
+        }
+        #threat-meter {
+            margin-top: 6px;
+            height: 8px;
+            background: #0c1626;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid #1e293b;
+        }
+        #threat-fill {
+            height: 100%;
+            width: 12%;
+            background: linear-gradient(90deg, #22c55e, #fbbf24, #ef4444);
+            transition: width 0.2s ease;
+        }
+
+        /* Top-Right Action Bar */
+        #top-actions {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            z-index: 15;
+            max-width: 580px;
+            justify-content: flex-end;
+        }
+
+        .hud-btn {
+            background: rgba(10, 18, 32, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: #e2e8f0;
+            padding: 7px 11px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .hud-btn:hover {
+            border-color: #fbbf24;
+            color: #fbbf24;
+        }
+
+        .hud-btn.active {
+            background: rgba(2, 132, 199, 0.35);
+            border-color: #38bdf8;
+            color: #ffffff;
+        }
+
+        /* Controls Help Card */
+        #controls-box {
+            position: absolute;
+            top: 222px;
+            left: 14px;
+            background: rgba(7, 13, 24, 0.84);
+            backdrop-filter: blur(8px);
+            border: 1px solid #1a2c44;
+            border-radius: 10px;
+            padding: 9px 13px;
+            font-size: 10.5px;
+            color: #cbd5e1;
+            line-height: 1.5;
+            z-index: 10;
+            max-width: 315px;
+        }
+
+        /* Center J.A.R.V.I.S. Targeting Reticle */
+        #reticle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 38px;
+            height: 38px;
+            transform: translate(-50%, -50%);
+            border: 2px solid rgba(56, 189, 248, 0.72);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+        }
+
+        #reticle::before,
+        #reticle::after {
+            content: '';
+            position: absolute;
+            background: #38bdf8;
+        }
+
+        #reticle::before {
+            top: 50%;
+            left: -7px;
+            right: -7px;
+            height: 1px;
+        }
+
+        #reticle::after {
+            left: 50%;
+            top: -7px;
+            bottom: -7px;
+            width: 1px;
+        }
+
+        #reticle-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 5px;
+            height: 5px;
+            background: #fbbf24;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Weapon Arsenal Hotbar */
+        #arsenal-bar {
+            position: absolute;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            background: rgba(7, 13, 24, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 10px;
+            padding: 6px 10px;
+            z-index: 15;
+        }
+
+        .weapon-btn {
+            background: #0c1728;
+            border: 1px solid #1e334f;
+            color: #94a3b8;
+            padding: 7px 12px;
+            border-radius: 7px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .weapon-btn:hover {
+            border-color: #38bdf8;
+            color: #f8fafc;
+        }
+
+        .weapon-btn.active {
+            background: linear-gradient(135deg, rgba(185, 28, 28, 0.55), rgba(217, 119, 6, 0.45));
+            border-color: #fbbf24;
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
+        }
+
+        /* Bottom-Right Hologram Radar */
+        #radar-box {
+            position: absolute;
+            bottom: 18px;
+            right: 18px;
+            width: 170px;
+            height: 170px;
+            border-radius: 50%;
+            border: 2px solid rgba(56, 189, 248, 0.6);
+            background: rgba(5, 11, 20, 0.9);
+            overflow: hidden;
+            z-index: 15;
+            box-shadow: 0 0 24px rgba(56, 189, 248, 0.25);
+        }
+
+        #radar-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Event Banner */
+        #jarvis-banner {
+            position: absolute;
+            top: 138px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(7, 14, 26, 0.92);
+            border: 1px solid #fbbf24;
+            color: #fbbf24;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 800;
+            display: none;
+            z-index: 20;
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.35);
+        }
+
+        /* Personal Agent Live Tower Briefing Card (Bottom-Left) */
+        #agent-brief-card {
+            position: absolute;
+            bottom: 18px;
+            left: 14px;
+            width: 345px;
+            background: rgba(7, 14, 26, 0.90);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            border-radius: 12px;
+            padding: 10px 13px;
+            z-index: 15;
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.58);
+        }
+
+        .agent-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 4px;
+        }
+
+        .agent-name {
+            font-size: 11px;
+            font-weight: 900;
+            color: #38bdf8;
+            letter-spacing: 0.5px;
+        }
+
+        #agent-status-pill {
+            font-size: 10px;
+            font-weight: 700;
+            color: #fbbf24;
+            background: rgba(245, 158, 11, 0.14);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            padding: 2px 7px;
+            border-radius: 999px;
+        }
+
+        #agent-zone-title {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #f8fafc;
+            margin-bottom: 3px;
+        }
+
+        #agent-brief-summary {
+            font-size: 10.5px;
+            color: #cbd5e1;
+            line-height: 1.38;
+        }
+
+        #agent-brief-detail {
+            font-size: 10px;
+            color: #7dd3fc;
+            line-height: 1.35;
+            margin-top: 3px;
+        }
+
+        /* Interior Floor Selector Bar (Shown ONLY inside Golden Corner Lift) */
+        #tower-floor-bar {
+            position: absolute;
+            top: 158px;
+            right: 16px;
+            display: none;
+            flex-wrap: wrap;
+            max-width: 340px;
+            gap: 5px;
+            z-index: 22;
+            background: rgba(8, 15, 28, 0.92);
+            border: 1px solid rgba(251, 191, 36, 0.65);
+            border-radius: 10px;
+            padding: 6px 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        }
+
+        /* Loading Screen */
+        #loading-screen {
+            position: fixed;
+            inset: 0;
+            background: #040812;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            z-index: 100;
+        }
+
+        .arc-loader {
+            width: 56px;
+            height: 56px;
+            border: 4px solid #16263d;
+            border-top-color: #38bdf8;
+            border-bottom-color: #fbbf24;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+
+    <!-- Zero-Server Classic Engine & Offline Bridge (Works over file:// and http://) -->
+    <script>
+        (function () {
+            const loadScriptSeq = (src) => new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = src;
+                s.async = false;
+                s.onload = resolve;
+                s.onerror = () => reject(new Error('Failed loading ' + src));
+                document.head.appendChild(s);
+            });
+            window.__loadScriptSeq = loadScriptSeq;
+
+            let mark1Promise = null;
+            window.ensureMark1Module = () => {
+                if (window.Mark1SuitController) return Promise.resolve(window.Mark1SuitController);
+                if (!mark1Promise) {
+                    mark1Promise = loadScriptSeq('js/offline/ironman_mark1_controller_classic.js?v=20261208f')
+                        .then(() => window.Mark1SuitController);
+                }
+                return mark1Promise;
+            };
+
+            async function bootOfflineEngine() {
+                const tMod0 = performance.now();
+                window.__bootMarks = window.__bootMarks || {};
+                window.__bootMarks.moduleStartMs = Math.round(tMod0);
+
+                await Promise.all([
+                    'js/offline/three_classic.min.js?v=20261208f',
+                    'js/offline/meshopt_decoder_classic.js?v=20261208f',
+                    'js/offline/buffer_geometry_utils_classic.js?v=20261208f',
+                    'js/offline/gltf_loader_classic.js?v=20261208f',
+                    'js/offline_assets/manifest.js?v=20261208f',
+                    'js/offline/file_protocol_bridge.js?v=20261208f',
+                    'js/offline/ironman_human_controller_classic.js?v=20261208f'
+                ].map(loadScriptSeq));
+
+                if (window.__THREE_MESHOPT_DECODER && window.__THREE_MESHOPT_DECODER.ready) {
+                    await window.__THREE_MESHOPT_DECODER.ready;
+                }
+
+                const reqParams = new URLSearchParams(window.location.search);
+                const engineScripts = [
+                    ...(reqParams.get('map') === 'pondy' ? ['assets/city_map_data.js'] : []),
+                    'js/metro_skyscrapers.js?v=20261206c',
+                    'js/avengers_metro_map.js?v=20261206c',
+                    'js/city_map_loader.js?v=20261208g',
+                    'js/world_enhancements.js?v=20261208b',
+                    'js/combat_and_world_gameplay.js?v=20261206c',
+                    'js/city_traffic_pedestrians.js?v=20261207a',
+                    'js/military_base_builder.js?v=20261208b',
+                    'js/ironman_suit_controller.js?v=20261208g',
+                    'js/ironman_enemies_missions.js?v=20261208g',
+                    'js/suit_up_video.js?v=20261208g',
+                    'js/ironman_enhancements.js?v=20261206d',
+                    'js/avengers_tower_v3.js?v=20261208g'
+                ];
+                await Promise.all(engineScripts.map(loadScriptSeq));
+                window.__bootMarks.scriptsDoneMs = Math.round(performance.now());
+                if (window.initGame) window.initGame();
+            }
+
+            bootOfflineEngine().catch(err => {
+                console.error(err);
+                const lbl = document.getElementById('loading-label');
+                if (lbl) lbl.textContent = 'Boot error: ' + (err && err.message ? err.message : err);
+            });
+        })();
+    </script>
+</head>
+
+<body>
+    <div id="loading-screen">
+        <div class="arc-loader"></div>
+        <div id="loading-label" style="color: #38bdf8; font-weight: 800; font-size: 14px;">Booting J.A.R.V.I.S. Flight
+            OS &amp; Mark II / Mark I Armor...</div>
+    </div>
+
+    <div id="viewport">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- J.A.R.V.I.S. Helmet Visor Telemetry Overlay & Damage Vignette -->
+        <div id="damage-vignette"
+            style="position:absolute;inset:0;pointer-events:none;z-index:11;box-shadow:inset 0 0 90px rgba(239,68,68,0);transition:box-shadow 0.2s ease;">
+        </div>
+        <div id="visor-corners"
+            style="position:absolute;inset:12px;pointer-events:none;z-index:12;border:1px solid rgba(56,189,248,0.12);border-radius:18px;">
+            <div id="flight-horizon"
+                style="display:none;position:absolute;left:50%;top:50%;width:160px;height:2px;margin-left:-80px;margin-top:-1px;background:linear-gradient(90deg,rgba(56,189,248,0),rgba(56,189,248,0.65),rgba(56,189,248,0));box-shadow:0 0 10px rgba(56,189,248,0.4);">
+            </div>
+        </div>
+
+        <!-- J.A.R.V.I.S. Telemetry HUD -->
+        <div id="jarvis-hud">
+            <div class="hud-row">
+                <span class="stark-badge">J.A.R.V.I.S. HUD</span>
+                <span id="hud-score">MANHATTAN NYC • EXTERIOR</span>
+            </div>
+            <div id="hud-suit-name">MARK I (Cave Prototype — Hammered Steel)</div>
+
+            <div class="meter-wrap">
+                <div>
+                    <div class="meter-head"><span>ARMOR INTEGRITY</span><span id="lbl-hp">100%</span></div>
+                    <div class="meter-track">
+                        <div class="meter-fill fill-hp" id="bar-hp" style="width:100%;"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="meter-head"><span>ARC REACTOR POWER</span><span id="lbl-arc">100%</span></div>
+                    <div class="meter-track">
+                        <div class="meter-fill fill-arc" id="bar-arc" style="width:100%;"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="meter-head"><span>OVERDRIVE SURGE [Z]</span><span id="lbl-overdrive">35%</span></div>
+                    <div class="meter-track">
+                        <div class="meter-fill" id="bar-overdrive"
+                            style="width:35%; background: linear-gradient(90deg, #f59e0b, #fde047);"></div>
+                    </div>
+                </div>
+            </div>
+            <div id="hud-combo"
+                style="display:none; margin-top:6px; font-size:11px; font-weight:900; color:#fde047; letter-spacing:0.6px;">
+                🔥 COMBO x1</div>
+
+            <div class="flight-grid">
+                <div class="flight-stat"><span>Altitude</span><strong id="val-alt">0.2 m</strong></div>
+                <div class="flight-stat"><span>Airspeed</span><strong id="val-spd">0 KM/H</strong></div>
+                <div class="flight-stat"><span>Mode</span><strong id="val-mode">GROUND</strong></div>
+            </div>
+        </div>
+
+        <!-- Mission Tracker -->
+        <div id="mission-tracker">
+            <div style="font-size:10px;font-weight:900;color:#fbbf24;letter-spacing:.6px;">MISSION STATUS</div>
+            <div id="mission-objective" style="font-size:11px;color:#e2e8f0;margin-top:4px;">Patrol Manhattan & protect Stark Tower</div>
+            <div id="threat-meter"><div id="threat-fill"></div></div>
+            <div id="mission-progress" style="font-size:10px;color:#94a3b8;margin-top:4px;">Threat Level: LOW</div>
+        </div>
+
+        <!-- Top-Right Controls -->
+        <div id="top-actions">
+            <button class="hud-btn active" id="btn-suit-deploy" onclick="toggleDeploySuit()">⚡ Suit Up [E]</button>
+            <button class="hud-btn" id="btn-suitup-video" style="border-color:#f59e0b; color:#fde68a;"
+                onclick="playSuitUpVideo()">🎬 Suit-Up Video</button>
+            <button class="hud-btn" id="btn-suit-mark" onclick="cycleSuitMark()">🛡️ Suit: Mark II [O]</button>
+            <button class="hud-btn" id="btn-overdrive" style="border-color:#fbbf24; color:#fde047;"
+                onclick="triggerOverdrive()">⚡ Overdrive [Z]</button>
+            <button class="hud-btn" id="btn-hand-action" style="border-color:#38bdf8; color:#bae6fd;"
+                onclick="triggerHandActionHud()">🖐️ Hand Pose [V]</button>
+            <button class="hud-btn" id="btn-drive-car" style="display:none; border-color:#22c55e; color:#bbf7d0;"
+                onclick="toggleDriveCar()">🚗 Enter Car [F]</button>
+            <button class="hud-btn" id="btn-faceplate" style="display:none; border-color:#f59e0b; color:#fde68a;"
+                onclick="toggleFaceplateHud()">🪖 Visor [H]</button>
+            <button class="hud-btn" id="btn-outfit" style="display:none; border-color:#38bdf8; color:#bae6fd;"
+                onclick="cycleHumanOutfitHud()">🖤 Black Shirt [G]</button>
+            <button class="hud-btn" id="btn-shield" style="display:none; border-color:#38bdf8; color:#bae6fd;"
+                onclick="toggleShieldHud()">🛡️ Shield [G]</button>
+            <button class="hud-btn" id="btn-tower-lift" style="display:none; border-color:#fbbf24; color:#fde68a;"
+                onclick="useTowerLift()">🛗 Golden Lift [L]</button>
+            <button class="hud-btn" id="btn-tower-defense" style="border-color:#38bdf8; color:#bae6fd;"
+                onclick="toggleTowerDefenses()">🛡️ Defense [X]</button>
+            <button class="hud-btn" id="btn-v3-alert" style="border-color:#ef4444; color:#fca5a5;" onclick="toggleV3Alert()">🚨 Alert</button>
+            <button class="hud-btn" id="btn-rings" onclick="toggleSkyRings()">⭕ Sky Rings [T]</button>
+            <button class="hud-btn" id="btn-daynight" onclick="toggleDayNight()">🌙 Night Patrol [N]</button>
+            <button class="hud-btn active" id="btn-gfx" onclick="cycleGraphicsPreset()">⚙️ GPU: Balanced [P]</button>
+            <button class="hud-btn" id="btn-mute" onclick="toggleAudioMute()">🔊 Audio [M]</button>
+            <button class="hud-btn" style="border-color:#22c55e; color:#bbf7d0;" onclick="teleportToMilitaryBase()">🎖️
+                Military Base</button>
+            <button class="hud-btn" onclick="respawnHero()">📍 Stark Plaza [B]</button>
+        </div>
+
+        <!-- Controls Help -->
+        <div id="controls-box">
+            <strong style="color:#fbbf24;">NYC, STARK TOWER &amp; FORT STARK BASE</strong><br>
+            • <strong>WASD / Arrows</strong>: Walk / Drive / Fly &bull; <strong>Shift / R</strong>: Sprint / Mach Boost<br>
+            • <strong>Double-Tap Space / J</strong>: Fly &bull; <strong>C</strong>: Crouch / Descend<br>
+            • <strong>O</strong>: Mark II &harr; Mark I &bull; <strong>E</strong>: Suit Up &bull; <strong>H</strong>: Visor &bull; <strong>V</strong>: Hand Pose<br>
+            • <strong>L</strong>: Golden Corner Lift (inside) &bull; <strong>F</strong>: Vehicles &bull; <strong>G / X</strong>: Shield / Defense
+        </div>
+
+        <!-- Golden Metallic Circular Corner Lift Floor Selector (Operable ONLY while standing inside lift) -->
+        <div id="tower-floor-bar">
+            <button class="hud-btn" onclick="rideTowerFloor(0)">B1</button>
+            <button class="hud-btn" onclick="rideTowerFloor(1)">1F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(2)">2F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(3)">3F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(4)">4F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(5)">5F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(6)">6F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(7)">7F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(8)">8F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(9)">9F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(10)">10F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(11)">11F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(12)">12F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(13)">13F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(14)">17F</button>
+            <button class="hud-btn" onclick="rideTowerFloor(15)">18F</button>
+        </div>
+
+        <div id="car-prompt"
+            style="position:absolute; bottom:84px; left:50%; transform:translateX(-50%); background:rgba(10,20,38,0.92); border:1px solid #22c55e; color:#86efac; padding:7px 16px; border-radius:999px; font-size:12px; font-weight:800; display:none; z-index:22; box-shadow:0 0 16px rgba(34,197,94,0.35);">
+        </div>
+
+        <div id="jarvis-banner"></div>
+
+        <!-- Radar Minimap -->
+        <div id="radar-box"
+            style="width:208px; height:228px; display:flex; flex-direction:column; align-items:center; padding:4px;">
+            <canvas id="radar-canvas" width="200" height="200"></canvas>
+            <div id="radar-area-label"
+                style="width:100%; text-align:center; font-size:10px; font-weight:800; color:#38bdf8; letter-spacing:0.6px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                MANHATTAN NYC</div>
+        </div>
+    </div>
+
+    <script>
+        let scene, camera, renderer, clock, gltfLoader;
+        let cityMapResult, envReflections, oceanSkyShaders, realAudio, explosionSys, trafficManager, militaryBase;
+        let ironMan, missions, suitUpVideo, enhancements;
+        let mcuTransformOn = false;
+        let mcuAlertOn = false;
+        let mcuShadeIdx = 0;
+        let buildingColliders = [];
+        let isNight = false;
+        let fireHeld = false;
+        let isDraggingAim = false;
+        let bannerTimer = 0;
+
+        // Global error handler: log uncaught errors without blanking the screen
+        window.addEventListener('error', (e) => {
+            console.error('Uncaught JS error:', e.message, 'at', e.filename, ':', e.lineno);
+        });
+        window.addEventListener('unhandledrejection', (e) => {
+            console.error('Unhandled promise rejection:', e.reason);
+        });
+
+        // Clean Shadeless Graphics Presets (no dynamic shadow maps / no dark shades)
+        const GFX_PRESETS = [
+            { name: 'Low (Max FPS)', shadowSize: 512, dpr: 0.9, shadows: false },
+            { name: 'Balanced', shadowSize: 1024, dpr: 1.0, shadows: false },
+            { name: 'High', shadowSize: 1024, dpr: 1.35, shadows: false }
+        ];
+        let gfxIdx = 1; // Default Balanced for i3 / Intel UHD
+        let dirLight = null;
+
+        const keys = {};
+        const suitKeys = ['mark1'];
+        let suitVariantIdx = 0;
+
+        window.initGame = initGame;
+        if (window.THREE && window.IronManSuitController && !window.__ironManBooted) {
+            if (document.readyState === 'loading') {
+                window.addEventListener('DOMContentLoaded', () => initGame(), { once: true });
+            } else {
+                initGame();
+            }
+        }
+
+        async function initGame() {
+            if (window.__ironManBooted) return;
+            window.__ironManBooted = true;
+            window.__bootMarks = window.__bootMarks || {};
+            window.__bootMarks.initStartMs = Math.round(performance.now());
+            clock = new THREE.Clock();
+            const canvas = document.getElementById('game-canvas');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x93c5fd);
+            scene.fog = new THREE.FogExp2(0x93c5fd, 0.00065);
+
+            camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.20, 4500);
+            camera.position.set(0, 5, 22);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, GFX_PRESETS[gfxIdx].dpr));
+            renderer.shadowMap.enabled = false;
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.04;
+            window.__bootMarks.rendererMs = Math.round(performance.now());
+
+            scene.add(new THREE.HemisphereLight(0xe2f0ff, 0x475569, 0.92));
+            dirLight = new THREE.DirectionalLight(0xfff6e5, 1.05);
+            dirLight.position.set(120, 220, 100);
+            dirLight.castShadow = false;
+            scene.add(dirLight);
+
+            gltfLoader = new THREE.GLTFLoader();
+            if (window.__THREE_MESHOPT_DECODER && gltfLoader.setMeshoptDecoder) {
+                gltfLoader.setMeshoptDecoder(window.__THREE_MESHOPT_DECODER);
+            }
+
+            if (window.GTAEnhancements) {
+                envReflections = new window.GTAEnhancements.EnvReflectionSystem(renderer, scene);
+                oceanSkyShaders = new window.GTAEnhancements.OceanAndSkyShaders(scene);
+            }
+            window.__bootMarks.envMs = Math.round(performance.now());
+
+            if (window.GTACombatGameplay) {
+                realAudio = new window.GTACombatGameplay.RealAudioBank();
+                explosionSys = new window.GTACombatGameplay.ExplosionSystem(scene, realAudio);
+            }
+
+            try {
+                document.getElementById('loading-label').textContent = 'Constructing Avengers Tower & Metropolis Skyline...';
+                const params = new URLSearchParams(window.location.search);
+                const requestedMap = params.get('map') === 'pondy' ? 'pondy' : 'avengers_metro';
+                const defaultSpawn = (window.AVENGERS_METRO_DATA && window.AVENGERS_METRO_DATA.spawns && window.AVENGERS_METRO_DATA.spawns.player)
+                    ? window.AVENGERS_METRO_DATA.spawns.player
+                    : { x: 0.0, y: 0.16, z: 10.0, yaw: Math.PI };
+
+                // Boot Iron Man suit & character rig in parallel with city map loading
+                ironMan = new window.IronManSuitController(scene, camera, gltfLoader, realAudio, explosionSys, defaultSpawn);
+                window.activeIronMan = ironMan;
+                window.__bootMarks.suitCtrlMs = Math.round(performance.now());
+
+                const mapPromise = window.GTACityMap.loadCityMap(scene, gltfLoader, {
+                    mapType: requestedMap,
+                    mapUrl: 'assets/city_map_data.json',
+                    loadParkedVehicles: true,
+                    maxParkedVehicles: 4,
+                    onProgress: () => { }
+                }).then(res => {
+                    cityMapResult = res;
+                    buildingColliders = res.colliders || [];
+                    window.activeBuildingColliders = buildingColliders;
+                    window.activeStarkTower = res.starkTower || null;
+                    window.__bootMarks.mapDoneMs = Math.round(performance.now());
+                    return res;
+                });
+
+                const bootStart = performance.now();
+                let bootFinished = false;
+                const finishBoot = () => {
+                    if (bootFinished) return;
+                    bootFinished = true;
+                    window.__ironManBootMs = Math.round(performance.now());
+                    document.getElementById('loading-screen').style.display = 'none';
+                    const hudScoreEl = document.getElementById('hud-score');
+                    if (hudScoreEl) hudScoreEl.textContent = 'MANHATTAN • 26 CARS • TONY STARK ONLY • FORT STARK';
+                    showBanner(`NYC LIVE (${(window.__ironManBootMs / 1000).toFixed(1)}s): Avengers Tower, Harbor Pier & Fort Stark!`);
+
+                    // Let frame 1 & HUD repaint immediately before staggering heavy traffic/military/secondary rigs
+                    requestAnimationFrame(() => requestAnimationFrame(() => {
+                        setTimeout(() => {
+                            if (window.CityTrafficManager && cityMapResult && cityMapResult.cityData && !trafficManager) {
+                                trafficManager = new window.CityTrafficManager(scene, cityMapResult.cityData, gltfLoader, buildingColliders);
+                                window.cityTrafficRef = trafficManager;
+                                trafficManager.registerParkedVehicles(cityMapResult.parkedMeshes || []);
+                                trafficManager.onHeroBlockedCar = (veh) => {
+                                    showBanner(`${veh.name.toUpperCase()} STOPPED — PRESS [F] TO DRIVE!`);
+                                };
+                            }
+                        }, 120);
+                        setTimeout(() => {
+                            if (window.MilitaryBaseBuilder && !militaryBase) {
+                                militaryBase = window.MilitaryBaseBuilder.buildMilitaryBase(scene, gltfLoader, buildingColliders, trafficManager);
+                                window.activeMilitaryBase = militaryBase;
+                            }
+                        }, 650);
+                        setTimeout(() => {
+                            if (!missions) {
+                                missions = new window.IronManWorldMissions(scene, gltfLoader, realAudio, explosionSys, (score, destroyed, srcName) => {
+                                    if (enhancements) {
+                                        if (srcName === 'Sky Flight Ring') {
+                                            enhancements.addOverdriveCharge(20);
+                                        } else if (srcName) {
+                                            enhancements.registerEnemyKill(srcName, showBanner);
+                                        }
+                                    }
+                                    document.getElementById('hud-score').textContent = score > 0
+                                        ? `SCORE ${score} • ${destroyed} KILLS`
+                                        : `MANHATTAN • 26 CARS • TONY STARK ONLY`;
+                                });
+                            }
+                            if (!suitUpVideo && window.SuitUpVideoPlayer) {
+                                suitUpVideo = new window.SuitUpVideoPlayer();
+                            }
+                            if (!enhancements && window.IronManEnhancements) {
+                                enhancements = new window.IronManEnhancements(
+                                    scene,
+                                    cityMapResult ? cityMapResult.starkTower : null,
+                                    militaryBase,
+                                    realAudio,
+                                    buildingColliders,
+                                    trafficManager
+                                );
+                                window.activeIronManEnhancements = enhancements;
+                            }
+                            if (ironMan && ironMan.warmupSecondaryRigs) ironMan.warmupSecondaryRigs();
+                        }, 1050);
+                    }));
+                };
+
+                const readyPoll = setInterval(() => {
+                    const elapsedMs = performance.now() - bootStart;
+                    if ((ironMan && ironMan.isReady && cityMapResult) || (cityMapResult && elapsedMs > 2200)) {
+                        clearInterval(readyPoll);
+                        finishBoot();
+                    }
+                }, 40);
+
+                await mapPromise;
+                clearInterval(readyPoll);
+                finishBoot();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loading-label').textContent = 'Error loading assets: ' + (err.message || err);
+            }
+
+            setupInputHandlers();
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Yield one UI paint tick so the dismissed loading screen updates immediately before frame 1 shader compile
+            setTimeout(() => {
+                const tFirst0 = performance.now();
+                animate();
+                if (window.__bootMarks && !window.__bootMarks.firstRenderMs) {
+                    window.__bootMarks.firstRenderMs = Math.round(performance.now());
+                    window.__bootMarks.firstFrameCompileMs = Math.round(performance.now() - tFirst0);
+                }
+            }, 16);
+        }
+
+        let boundaryGateWasOpen = false;
+        let groundGateWasOpen = false;
+        let hangarGateWasOpen = false;
+        let prevInteriorId = null;
+
+        function setupInputHandlers() {
+            const canvas = document.getElementById('game-canvas');
+
+            window.addEventListener('keydown', e => {
+                if (e.target && e.target.tagName === 'SELECT') return;
+                const k = e.key.toLowerCase();
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    keys[' '] = true;
+                } else {
+                    keys[k] = true;
+                }
+                if (k === 'shift') keys['shift'] = true;
+                if (k === 'e') toggleDeploySuit();
+                if (k === 'f') toggleDriveCar();
+                if (k === 'o') cycleSuitMark();
+                if (k === 'h') toggleFaceplateHud();
+                if (k === 'v') triggerHandActionHud();
+                if (k === 'g') {
+                    if (ironMan && ironMan.inArmor) toggleShieldHud();
+                    else cycleHumanOutfitHud();
+                }
+                if (k === 'x') toggleTowerDefenses();
+                if (k === 'l') useTowerLift();
+                if (k === 't') toggleSkyRings();
+                if (k === 'n') toggleDayNight();
+                if (k === 'p') cycleGraphicsPreset();
+                if (k === 'm') toggleAudioMute();
+                if (k === 'b') respawnHero();
+                if (k === 'z') triggerOverdrive();
+            });
+
+            window.addEventListener('keyup', e => {
+                const k = e.key.toLowerCase();
+                if (e.code === 'Space') keys[' '] = false;
+                else keys[k] = false;
+                if (k === 'shift') keys['shift'] = false;
+            });
+
+            // Pointer Lock + Mouse Drag Hybrid Aiming
+            canvas.addEventListener('mousedown', e => {
+                if (e.button === 0) {
+                    if (document.pointerLockElement !== canvas) {
+                        if (canvas.requestPointerLock) {
+                            try { canvas.requestPointerLock(); } catch (err) { }
+                        }
+                    }
+                    fireHeld = true;
+                    isDraggingAim = true;
+                } else if (e.button === 2) {
+                    isDraggingAim = true;
+                }
+            });
+            window.addEventListener('mouseup', () => {
+                fireHeld = false;
+                isDraggingAim = false;
+            });
+            canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+            window.addEventListener('mousemove', e => {
+                if (!ironMan) return;
+                if (document.pointerLockElement === canvas || isDraggingAim) {
+                    ironMan.adjustCameraLook(e.movementX || 0, e.movementY || 0);
+                }
+            });
+        }
+
+        function triggerHandActionHud() {
+            if (!ironMan || !ironMan.inArmor || ironMan.isDriving) return false;
+            ironMan.triggerHandGesture('salute');
+            const label = 'MARK I';
+            showBanner(`${label}: ARTICULATED GAUNTLET & FINGER FLEX ACTION`);
+            return true;
+        }
+
+        function syncHudControlStates() {
+            if (!ironMan) return;
+            const fpBtn = document.getElementById('btn-faceplate');
+            const outBtn = document.getElementById('btn-outfit');
+            const markBtn = document.getElementById('btn-suit-mark');
+            const liftBtn = document.getElementById('btn-tower-lift');
+            const floorBar = document.getElementById('tower-floor-bar');
+            const insideTower = !!ironMan.canEquipMark1;
+
+            if (fpBtn) fpBtn.style.display = (ironMan.inArmor && ironMan.suitMarkKey === 'mark1') ? 'inline-block' : 'none';
+            if (outBtn) outBtn.style.display = !ironMan.inArmor ? 'inline-block' : 'none';
+            const shBtn = document.getElementById('btn-shield');
+            if (shBtn) shBtn.style.display = (ironMan.inArmor && !ironMan.isDriving) ? 'inline-block' : 'none';
+            const stTower = window.activeStarkTower;
+            const inLiftNow = !!(stTower && stTower.isPlayerInLift && stTower.isPlayerInLift(ironMan.position));
+            const nearLiftDoor = !!(stTower && stTower.isNearLiftEntrance && stTower.isNearLiftEntrance(ironMan.position) >= 0);
+            if (floorBar) floorBar.style.display = (inLiftNow || ironMan.isRidingLift) ? 'flex' : 'none';
+            if (liftBtn && stTower && stTower.ELEVATOR_STOPS) {
+                const stops = stTower.ELEVATOR_STOPS;
+                liftBtn.style.display = (inLiftNow || nearLiftDoor || ironMan.isRidingLift) ? 'inline-block' : 'none';
+                liftBtn.classList.toggle('active', inLiftNow || ironMan.isRidingLift);
+                const curIdx = ironMan._activeInterior ? ironMan._activeInterior.floorIdx : stTower.liftState.currentFloorIdx;
+                const nextStop = stops[(curIdx + 1) % stops.length];
+                liftBtn.textContent = (inLiftNow || ironMan.isRidingLift)
+                    ? `🛗 Lift → ${nextStop ? nextStop.id : 'Next'} [L]`
+                    : '🛗 Enter Circular Lift';
+            }
+            const shortNames = { mark1: 'Mark I' };
+            if (markBtn) {
+                const activeKey = ironMan.suitMarkKey || suitKeys[suitVariantIdx];
+                markBtn.textContent = `🛡️ Suit: ${shortNames[activeKey] || 'Mark II'} [O]`;
+            }
+        }
+
+        function toggleDeploySuit() {
+            if (!ironMan) return;
+            if (ironMan.isDriving) {
+                showBanner('PRESS [F] TO EXIT CAR BEFORE SWITCHING SUIT');
+                return;
+            }
+            const equipped = ironMan.toggleSuitDeploy();
+            const btn = document.getElementById('btn-suit-deploy');
+            btn.classList.toggle('active', equipped);
+            if (equipped) {
+                const activeKey = ironMan.suitMarkKey;
+                suitVariantIdx = Math.max(0, suitKeys.indexOf(activeKey));
+                const mark = window.IRONMAN_SUIT_MARKS[activeKey];
+                document.getElementById('hud-suit-name').textContent = mark.name;
+                showBanner(`${mark.name} DEPLOYED`);
+            } else {
+                document.getElementById('hud-suit-name').textContent = 'TONY STARK (Human Mode)';
+                showBanner('SUIT RETRACTED — REALISTIC TONY STARK ACTIVE');
+            }
+            syncHudControlStates();
+        }
+
+        function cycleSuitMark() {
+            if (!ironMan) return;
+            const curKey = ironMan.suitMarkKey;
+            const curIdx = suitKeys.indexOf(curKey);
+            const nextKey = suitKeys[(curIdx + 1) % suitKeys.length];
+            suitVariantIdx = suitKeys.indexOf(nextKey);
+            if (!ironMan.inArmor) ironMan.setArmorActive(true);
+            document.getElementById('btn-suit-deploy').classList.add('active');
+            ironMan.applySuitVariant(nextKey);
+            const name = window.IRONMAN_SUIT_MARKS[nextKey].name;
+            document.getElementById('hud-suit-name').textContent = name;
+            showBanner(`ACTIVE ARMOR: ${name}`);
+            syncHudControlStates();
+        }
+
+        function toggleDriveCar() {
+            if (!ironMan || !trafficManager) return false;
+            const btn = document.getElementById('btn-drive-car');
+            if (ironMan.isDriving) {
+                const veh = ironMan.exitVehicle();
+                if (btn) {
+                    btn.textContent = '🚗 Enter Car [F]';
+                    btn.style.display = 'none';
+                }
+                showBanner(`EXITED ${(veh ? veh.name : 'VEHICLE').toUpperCase()} — BACK ON FOOT`);
+                syncHudControlStates();
+                return false;
+            }
+            const nearest = trafficManager.getNearestVehicle(ironMan.position, 8.5);
+            if (!nearest) {
+                showBanner('STAND NEAR OR IN FRONT OF A CAR TO STOP & DRIVE [F] • PRESS [E] FOR SUIT');
+                return false;
+            }
+            ironMan.enterVehicle(nearest);
+            if (btn) {
+                btn.textContent = '🚪 Exit Car [F]';
+                btn.style.display = 'inline-block';
+            }
+            if (realAudio) realAudio.playSfx('jump', 0.35, 140);
+            showBanner(`DRIVING ${nearest.name.toUpperCase()} • [WASD] STEER • [SHIFT] NITRO • [F] EXIT`);
+            syncHudControlStates();
+            return true;
+        }
+
+        function rideTowerFloor(floorIdx) {
+            if (!ironMan || !cityMapResult || !cityMapResult.starkTower) return false;
+            const st = cityMapResult.starkTower;
+            if (!st.isPlayerInLift || (!st.isPlayerInLift(ironMan.position) && !ironMan.isRidingLift)) {
+                showBanner('STEP INSIDE THE CIRCULAR METALLIC LIFT IN TOWER — [L] WORKS ONLY INSIDE');
+                return false;
+            }
+            const dest = st.triggerLiftToFloor(floorIdx, ironMan, (arrivedStop) => {
+                ironMan.isRidingLift = false;
+                ironMan.setStarkInteriorState(st.getInteriorState(ironMan.position));
+                if (realAudio) realAudio.playSfx('jump', 0.3, 440);
+                showBanner(`METALLIC LIFT ARRIVED: ${arrivedStop.name.toUpperCase()}`);
+                syncHudControlStates();
+            });
+            if (!dest) return false;
+            ironMan.isRidingLift = true;
+            showBanner(`METALLIC LIFT MOVING TO ${dest.name.toUpperCase()}...`);
+            syncHudControlStates();
+            return true;
+        }
+
+        function useTowerLift() {
+            if (!ironMan || !cityMapResult || !cityMapResult.starkTower) return false;
+            const st = cityMapResult.starkTower;
+            if (!st.isPlayerInLift || (!st.isPlayerInLift(ironMan.position) && !ironMan.isRidingLift)) {
+                showBanner('STEP INSIDE THE CIRCULAR METALLIC LIFT FIRST — [L] WORKS ONLY INSIDE');
+                return false;
+            }
+            const lState = st.getLiftState ? st.getLiftState() : null;
+            const curStopIdx = lState
+                ? st.ELEVATOR_STOPS.findIndex(s => s.f === lState.floor)
+                : st.liftState.currentFloorIdx;
+            const curIdx = curStopIdx >= 0 ? curStopIdx : st.liftState.currentFloorIdx;
+            const nextIdx = (curIdx + 1) % st.ELEVATOR_STOPS.length;
+            return rideTowerFloor(nextIdx);
+        }
+
+        function toggleFaceplateHud() {
+            if (!ironMan) return;
+            const res = ironMan.toggleMark1Faceplate();
+            if (res !== null) {
+                const label = 'MARK I';
+                showBanner(res ? `${label} FACEPLATE OPENED` : `${label} FACEPLATE SEALED`);
+            }
+        }
+
+        function toggleShieldHud() {
+            if (!ironMan) return;
+            if (!ironMan.inArmor) {
+                cycleHumanOutfitHud();
+                return;
+            }
+            const on = ironMan.toggleEnergyShield();
+            const shBtn = document.getElementById('btn-shield');
+            if (shBtn) shBtn.classList.toggle('active', on);
+            showBanner(on ? '🛡️ REPULSOR ENERGY SHIELD DEPLOYED (80% DAMAGE REDUCTION)' : 'ENERGY SHIELD RETRACTED');
+        }
+
+        function teleportToMilitaryBase() {
+            if (!ironMan) return;
+            if (ironMan.isDriving) ironMan.exitVehicle();
+            ironMan.flightMode = 'GROUND';
+            ironMan.velocity.set(0, 0, 0);
+            ironMan.position.set(-206, 0.25, 0);
+            ironMan.rotationY = -Math.PI / 2;
+            ironMan.camYaw = -Math.PI / 2;
+            showBanner('ARRIVED AT FORT STARK MILITARY BASE & AIRFIELD CHECKPOINT');
+        }
+        window.teleportToMilitaryBase = teleportToMilitaryBase;
+
+        function toggleTowerDefenses() {
+            if (!window.activeStarkTower || !window.activeStarkTower.setDefenseAlert) return false;
+            const next = !window.activeStarkTower.getDefenseAlert();
+            window.activeStarkTower.setDefenseAlert(next);
+            mcuTransformOn = next;
+            mcuAlertOn = next;
+            const tBtn = document.getElementById('btn-mcu-transform');
+            if (tBtn) tBtn.classList.toggle('active', next);
+            const aBtn = document.getElementById('btn-v3-alert');
+            if (aBtn) aBtn.classList.toggle('active', next);
+            const btn = document.getElementById('btn-tower-defense');
+            if (btn) {
+                btn.classList.toggle('active', next);
+                btn.textContent = next ? '🚨 Defense: ALERT [X]' : '🛡️ Defense [X]';
+            }
+            showBanner(next ? 'V3 AVENGERS TOWER: CONFORMAL SHIELD, TRANSFORM & 4 TURRETS ACTIVE!' : 'V3 AVENGERS TOWER: PERIMETER STANDBY');
+            return next;
+        }
+        window.toggleTowerDefenses = toggleTowerDefenses;
+
+        function toggleMcuTransform() {
+            if (!window.activeStarkTower || !window.activeStarkTower.setTransformMode) return false;
+            mcuTransformOn = !mcuTransformOn;
+            window.activeStarkTower.setTransformMode(mcuTransformOn);
+            const btn = document.getElementById('btn-mcu-transform');
+            if (btn) btn.classList.toggle('active', mcuTransformOn);
+            showBanner(mcuTransformOn ? '🛸 V3 AVENGERS TOWER: ARMORED TRANSFORM MODE DEPLOYED!' : 'V3 AVENGERS TOWER: ARCHITECTURAL MODE');
+            return mcuTransformOn;
+        }
+
+        function toggleV3Alert() {
+            if (!window.activeStarkTower || !window.activeStarkTower.setAlertMode) return false;
+            mcuAlertOn = !mcuAlertOn;
+            window.activeStarkTower.setAlertMode(mcuAlertOn);
+            const btn = document.getElementById('btn-v3-alert');
+            if (btn) btn.classList.toggle('active', mcuAlertOn);
+            showBanner(mcuAlertOn ? '🚨 V3 AVENGERS TOWER: RED ALERT LIGHTING ACTIVE!' : 'V3 AVENGERS TOWER: ARC CYAN LIGHTING');
+            return mcuAlertOn;
+        }
+
+        function cycleV3GlassShade() {
+            if (!window.activeStarkTower || !window.activeStarkTower.setGlassShade) return null;
+            mcuShadeIdx = (mcuShadeIdx + 1) % 4;
+            const shadeName = window.activeStarkTower.setGlassShade(mcuShadeIdx);
+            showBanner(`V3 GLASS SHADE: ${shadeName.toUpperCase()}`);
+            return shadeName;
+        }
+
+        async function cycleHumanOutfitHud() {
+            if (!ironMan) return;
+            const label = await ironMan.cycleHumanOutfit();
+            if (label) showBanner(`TONY STARK OUTFIT: ${label.toUpperCase()}`);
+        }
+
+        function toggleSkyRings() {
+            if (!missions) return;
+            const active = missions.toggleSkyRings();
+            document.getElementById('btn-rings').classList.toggle('active', active);
+            showBanner(active ? 'SKY RING TRIAL ACTIVE — FLY THROUGH YELLOW/CYAN RINGS' : 'SKY RING TRIAL ENDED');
+        }
+
+        function toggleDayNight() {
+            isNight = !isNight;
+            document.getElementById('btn-daynight').classList.toggle('active', isNight);
+            document.getElementById('btn-daynight').textContent = isNight ? '☀️ Day Patrol [N]' : '🌙 Night Patrol [N]';
+            if (oceanSkyShaders) oceanSkyShaders.setNightMode(isNight);
+            if (envReflections) envReflections.setNightMode(isNight);
+            if (cityMapResult) cityMapResult.setNightMode(isNight);
+            if (trafficManager) trafficManager.setNightMode(isNight);
+            scene.background.setHex(isNight ? 0x071020 : 0x93c5fd);
+            scene.fog.color.setHex(isNight ? 0x071020 : 0x93c5fd);
+            if (dirLight) dirLight.intensity = isNight ? 0.45 : 1.15;
+        }
+
+        function cycleGraphicsPreset() {
+            gfxIdx = (gfxIdx + 1) % GFX_PRESETS.length;
+            const p = GFX_PRESETS[gfxIdx];
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, p.dpr));
+            renderer.shadowMap.enabled = false;
+            document.getElementById('btn-gfx').textContent = `⚙️ GPU: ${p.name} [P]`;
+            showBanner(`GRAPHICS QUALITY: ${p.name.toUpperCase()}`);
+        }
+
+        function toggleAudioMute() {
+            if (!realAudio) return;
+            realAudio.setMuted(!realAudio.muted);
+            document.getElementById('btn-mute').textContent = realAudio.muted ? '🔇 Muted [M]' : '🔊 Audio [M]';
+        }
+
+        function playSuitUpVideo() {
+            if (!suitUpVideo) return;
+            const targetKey = ironMan ? (ironMan.suitMarkKey || 'mark1') : 'mark1';
+            suitUpVideo.play(targetKey, () => {
+                if (ironMan && !ironMan.isDriving) {
+                    if (!ironMan.inArmor) ironMan.setArmorActive(true);
+                    const btn = document.getElementById('btn-suit-deploy');
+                    if (btn) btn.classList.add('active');
+                    const mark = window.IRONMAN_SUIT_MARKS[ironMan.suitMarkKey];
+                    if (mark) document.getElementById('hud-suit-name').textContent = mark.name;
+                    if (enhancements) {
+                        enhancements.spawnSonicBoom(ironMan.position.clone().add(new THREE.Vector3(0, 1.1, 0)), new THREE.Vector3(0, 1, 0));
+                    }
+                    showBanner(`${mark ? mark.name : 'ARMOR'} SUIT-UP SEQUENCE COMPLETE!`);
+                    syncHudControlStates();
+                }
+            }, !!(realAudio && realAudio.muted));
+        }
+
+        function triggerOverdrive() {
+            if (!enhancements) return;
+            enhancements.activateOverdrive(ironMan, showBanner);
+        }
+
+        function respawnHero() {
+            if (!ironMan) return;
+            ironMan.position.copy(ironMan.spawnPos || new THREE.Vector3(0, 0.2, 10));
+            ironMan.velocity.set(0, 0, 0);
+            ironMan.rotationY = ironMan.spawnYaw || Math.PI;
+            ironMan.camYaw = ironMan.spawnYaw || Math.PI;
+            ironMan.flightMode = 'GROUND';
+            showBanner('RECALIBRATED TO STARK PLAZA LAUNCHPAD');
+        }
+
+        function showBanner(msg) {
+            const el = document.getElementById('jarvis-banner');
+            el.textContent = msg;
+            el.style.display = 'block';
+            bannerTimer = 2.8;
+        }
+
+        function updateHUDAndRadar(dt) {
+            if (bannerTimer > 0) {
+                bannerTimer -= dt;
+                if (bannerTimer <= 0) document.getElementById('jarvis-banner').style.display = 'none';
+            }
+            if (!ironMan) return;
+
+            document.getElementById('lbl-hp').textContent = `${Math.round(ironMan.health)}%`;
+            document.getElementById('bar-hp').style.width = `${ironMan.health}%`;
+            document.getElementById('lbl-arc').textContent = `${Math.round(ironMan.energy)}%`;
+            document.getElementById('bar-arc').style.width = `${ironMan.energy}%`;
+
+            if (enhancements) {
+                const odPct = enhancements.overdriveActive
+                    ? Math.round((enhancements.overdriveTimer / enhancements.overdriveDuration) * 100)
+                    : Math.round(enhancements.overdriveCharge);
+                const odLbl = document.getElementById('lbl-overdrive');
+                const odBar = document.getElementById('bar-overdrive');
+                const odBtn = document.getElementById('btn-overdrive');
+                if (odLbl) odLbl.textContent = enhancements.overdriveActive ? `ACTIVE ${enhancements.overdriveTimer.toFixed(1)}s` : `${odPct}%`;
+                if (odBar) odBar.style.width = `${odPct}%`;
+                if (odBtn) odBtn.classList.toggle('active', enhancements.overdriveActive || enhancements.overdriveCharge >= 100);
+
+                const comboEl = document.getElementById('hud-combo');
+                if (comboEl) {
+                    if (enhancements.comboCount > 1) {
+                        comboEl.style.display = 'block';
+                        comboEl.textContent = `🔥 COMBO x${enhancements.comboCount} (${enhancements.comboTimer.toFixed(1)}s)`;
+                    } else {
+                        comboEl.style.display = 'none';
+                    }
+                }
+            }
+
+            const spdKmh = Math.round(ironMan.velocity.length() * 3.6);
+            document.getElementById('val-alt').textContent = `${ironMan.position.y.toFixed(1)} m`;
+            document.getElementById('val-spd').textContent = `${spdKmh} KM/H`;
+            document.getElementById('val-mode').textContent = ironMan.isDriving ? 'DRIVING' : (ironMan.inArmor ? ironMan.flightMode : 'CIVILIAN');
+
+            // Dynamic mission tracker / threat level
+            const threatPct = Math.min(100, Math.round((missions && missions.enemies ? missions.enemies.filter(e => e.alive).length * 14 : 0) + (ironMan.health < 40 ? 35 : 0) + (spdKmh > 220 ? 12 : 0)));
+            const threatFill = document.getElementById('threat-fill');
+            if (threatFill) threatFill.style.width = `${Math.max(8, threatPct)}%`;
+            const missionProgress = document.getElementById('mission-progress');
+            if (missionProgress) missionProgress.textContent = threatPct > 60 ? 'Threat Level: HIGH' : (threatPct > 30 ? 'Threat Level: MEDIUM' : 'Threat Level: LOW');
+
+            // Update Visor Flight Horizon & Damage Vignette
+            const horizonEl = document.getElementById('flight-horizon');
+            if (horizonEl) {
+                const airborne = ironMan.inArmor && !ironMan.isDriving && ironMan.flightMode !== 'GROUND';
+                horizonEl.style.display = airborne ? 'block' : 'none';
+                if (airborne) {
+                    const rollDeg = ((ironMan.bodyRoll || 0) * 57.3).toFixed(1);
+                    const pitchPx = Math.max(-45, Math.min(45, (ironMan.bodyPitch || 0) * 60)).toFixed(1);
+                    horizonEl.style.transform = `translateY(${pitchPx}px) rotate(${rollDeg}deg)`;
+                }
+            }
+            const vigEl = document.getElementById('damage-vignette');
+            if (vigEl) {
+                const lowAlpha = ironMan.health < 40 ? ((40 - ironMan.health) / 40) * 0.55 : 0;
+                vigEl.style.boxShadow = `inset 0 0 90px rgba(239,68,68,${lowAlpha.toFixed(2)})`;
+            }
+            const shBtn = document.getElementById('btn-shield');
+            if (shBtn) shBtn.classList.toggle('active', !!(ironMan.shieldTimer && ironMan.shieldTimer > 0));
+
+            // Update interactive Car Proximity Prompt & HUD Enter/Exit Car button
+            const carPrompt = document.getElementById('car-prompt');
+            const driveBtn = document.getElementById('btn-drive-car');
+            if (ironMan.isDriving) {
+                if (carPrompt) {
+                    carPrompt.style.display = 'block';
+                    carPrompt.textContent = `🚗 DRIVING: ${(ironMan.drivenVehicle?.name || 'CAR').toUpperCase()} • [WASD] STEER • [SHIFT] NITRO • [F] EXIT`;
+                }
+                if (driveBtn) {
+                    driveBtn.style.display = 'inline-block';
+                    driveBtn.textContent = '🚪 Exit Car [F]';
+                }
+            } else if (trafficManager) {
+                const nearCar = trafficManager.getNearestVehicle(ironMan.position, 8.5);
+                if (nearCar) {
+                    if (carPrompt) {
+                        carPrompt.style.display = 'block';
+                        const actionVerb = nearCar.isAircraft ? 'Pilot' : 'Enter';
+                        carPrompt.textContent = `🚗 Press [F] to ${actionVerb} ${nearCar.name}`;
+                    }
+                    if (driveBtn) {
+                        driveBtn.style.display = 'inline-block';
+                        driveBtn.textContent = '🚗 Enter Car [F]';
+                    }
+                } else {
+                    if (carPrompt) carPrompt.style.display = 'none';
+                    if (driveBtn) driveBtn.style.display = 'none';
+                }
+            }
+
+            // Radar Drawing (200x200 Tactical Map)
+            const canvas = document.getElementById('radar-canvas');
+            const ctx = canvas.getContext('2d');
+            const RW = canvas.width;
+            const RH = canvas.height;
+            const CX = RW * 0.5;
+            const CY = RH * 0.5;
+            ctx.clearRect(0, 0, RW, RH);
+
+            const areaLbl = document.getElementById('radar-area-label');
+            if (areaLbl && enhancements && enhancements.getAreaName) {
+                areaLbl.textContent = enhancements.getAreaName(ironMan.position);
+            }
+
+            // Grid circles
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+            ctx.lineWidth = 1;
+            [32, 64, 95].forEach(r => {
+                ctx.beginPath();
+                ctx.arc(CX, CY, r, 0, Math.PI * 2);
+                ctx.stroke();
+            });
+
+            const scale = 0.26;
+            const yaw = ironMan.camYaw;
+            const cosY = Math.cos(-yaw);
+            const sinY = Math.sin(-yaw);
+
+            const toRadar = (wx, wz) => {
+                const dx = wx - ironMan.position.x;
+                const dz = wz - ironMan.position.z;
+                const rx = (dx * cosY - dz * sinY) * scale;
+                const rz = (dx * sinY + dz * cosY) * scale;
+                return [CX + rx, CY - rz];
+            };
+
+            // Road Network Lines on Minimap
+            if (cityMapResult && cityMapResult.cityData && cityMapResult.cityData.roads) {
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+                ctx.lineWidth = 2;
+                const rds = cityMapResult.cityData.roads;
+                for (let i = 0; i < rds.length; i++) {
+                    const rd = rds[i];
+                    const [x1, y1] = toRadar(rd.x1, rd.z1);
+                    const [x2, y2] = toRadar(rd.x2, rd.z2);
+                    if (Math.max(x1, x2) < -20 || Math.min(x1, x2) > RW + 20 || Math.max(y1, y2) < -20 || Math.min(y1, y2) > RH + 20) continue;
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+                }
+            }
+
+            // District Area Labels on Minimap
+            ctx.font = 'bold 8px monospace';
+            ctx.textAlign = 'center';
+            [
+                { name: 'STARK', x: 24, z: -28 },
+                { name: 'PARK', x: 0, z: 42 },
+                { name: 'FORT STARK', x: -305, z: 0 },
+                { name: 'HARBOR', x: 295, z: 0 }
+            ].forEach(d => {
+                const [dx, dy] = toRadar(d.x, d.z);
+                if (dx >= 12 && dx <= RW - 12 && dy >= 12 && dy <= RH - 12) {
+                    ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+                    ctx.fillText(d.name, dx, dy);
+                }
+            });
+
+            // Radar Drawing: Stark Tower, Helipad Hangar Gate, NYC Traffic Cars & Sky Rings
+            const st = cityMapResult && cityMapResult.starkTower;
+            if (st && st.zones) {
+                const [tx, ty] = toRadar(st.zones.lobbyCenter.x, st.zones.lobbyCenter.z);
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+                ctx.fillRect(tx - 5, ty - 4, 10, 8);
+
+                const [hx, hy] = toRadar(st.zones.quinjetPad.x, st.zones.quinjetPad.z);
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Fort Stark Military Base marker on Radar
+            if (militaryBase && militaryBase.center) {
+                const [bx, by] = toRadar(militaryBase.center.x, militaryBase.center.z);
+                if (bx >= -12 && bx <= RW + 12 && by >= -12 && by <= RH + 12) {
+                    ctx.strokeStyle = '#22c55e';
+                    ctx.lineWidth = 1.6;
+                    ctx.strokeRect(bx - 11, by - 9, 22, 18);
+                    ctx.fillStyle = '#22c55e';
+                    ctx.fillRect(bx - 2, by - 2, 4, 4);
+                }
+            }
+
+            if (trafficManager && trafficManager.ambientVehicles) {
+                ctx.fillStyle = '#f59e0b';
+                trafficManager.ambientVehicles.forEach(v => {
+                    const [vx, vy] = toRadar(v.position.x, v.position.z);
+                    if (vx >= 3 && vx <= RW - 3 && vy >= 3 && vy <= RH - 3) {
+                        ctx.beginPath();
+                        ctx.arc(vx, vy, 2.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                });
+            }
+            if (trafficManager && trafficManager.drivableParked) {
+                trafficManager.drivableParked.forEach(v => {
+                    if (!v.mesh || v.isPlayerDriven) return;
+                    const [vx, vy] = toRadar(v.position.x, v.position.z);
+                    if (vx >= 3 && vx <= RW - 3 && vy >= 3 && vy <= RH - 3) {
+                        ctx.fillStyle = v.isAircraft ? '#34d399' : '#38bdf8';
+                        ctx.fillRect(vx - 2, vy - 2, 4, 4);
+                    }
+                });
+            }
+
+            if (missions) {
+                // Active Threats on radar
+                if (missions.enemies && missions.enemies.length) {
+                    ctx.fillStyle = '#ef4444';
+                    missions.enemies.forEach(e => {
+                        if (!e.alive) return;
+                        const [ex, ey] = toRadar(e.pos.x, e.pos.z);
+                        if (ex >= 3 && ex <= RW - 3 && ey >= 3 && ey <= RH - 3) {
+                            ctx.fillRect(ex - 3, ey - 3, 6, 6);
+                        }
+                    });
+                }
+                // Sky Rings on radar
+                if (missions.ringsActive && missions.currentRingIdx < missions.rings.length) {
+                    const ring = missions.rings[missions.currentRingIdx];
+                    const [rx, ry] = toRadar(ring.pos.x, ring.pos.z);
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(rx, ry, 5, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+
+            // Recharge & Repair Pads + Parking Zones + Animals on Radar
+            if (enhancements && enhancements.rechargePads) {
+                enhancements.rechargePads.forEach(pad => {
+                    const [px, py] = toRadar(pad.pos.x, pad.pos.z);
+                    if (px >= 5 && px <= RW - 5 && py >= 5 && py <= RH - 5) {
+                        ctx.strokeStyle = pad.color === 0x22c55e ? '#22c55e' : '#38bdf8';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(px - 4, py); ctx.lineTo(px + 4, py);
+                        ctx.moveTo(px, py - 4); ctx.lineTo(px, py + 4);
+                        ctx.stroke();
+                    }
+                });
+            }
+            if (enhancements && enhancements.parkingZones) {
+                ctx.font = 'bold 9px monospace';
+                enhancements.parkingZones.forEach(pz => {
+                    const [px, py] = toRadar(pz.pos.x, pz.pos.z);
+                    if (px >= 8 && px <= RW - 8 && py >= 8 && py <= RH - 8) {
+                        ctx.fillStyle = '#fbbf24';
+                        ctx.fillText('P', px, py);
+                    }
+                });
+            }
+            if (enhancements && enhancements.animals) {
+                ctx.fillStyle = '#86efac';
+                enhancements.animals.forEach(a => {
+                    const [ax, ay] = toRadar(a.mesh.position.x, a.mesh.position.z);
+                    if (ax >= 4 && ax <= RW - 4 && ay >= 4 && ay <= RH - 4) {
+                        ctx.fillRect(ax - 1, ay - 1, 2, 2);
+                    }
+                });
+            }
+
+            // Rotating Compass N / E / S / W markers around Radar Rim
+            ctx.font = 'bold 9px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            [
+                { lbl: 'N', wx: 0, wz: -1 },
+                { lbl: 'E', wx: 1, wz: 0 },
+                { lbl: 'S', wx: 0, wz: 1 },
+                { lbl: 'W', wx: -1, wz: 0 }
+            ].forEach(c => {
+                const rx = (c.wx * cosY - c.wz * sinY) * 89;
+                const rz = (c.wx * sinY + c.wz * cosY) * 89;
+                ctx.fillStyle = c.lbl === 'N' ? '#fbbf24' : 'rgba(148, 163, 184, 0.85)';
+                ctx.fillText(c.lbl, CX + rx, CY - rz);
+            });
+
+            // Player Heading FOV Cone + Center Hero Arrow
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+            ctx.beginPath();
+            ctx.moveTo(CX, CY);
+            ctx.lineTo(CX - 21, CY - 36);
+            ctx.lineTo(CX + 21, CY - 36);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.moveTo(CX, CY - 7);
+            ctx.lineTo(CX + 5, CY + 5);
+            ctx.lineTo(CX - 5, CY + 5);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function updateInteractiveStarkTower() {
+            if (!ironMan || !cityMapResult || !cityMapResult.starkTower) return;
+            const st = cityMapResult.starkTower;
+            const p = ironMan.position;
+
+            // 1. Proximity 5m Perimeter Grand Boundary Gate Automation
+            if (st.zones.boundaryGate && st.setBoundaryGateOpen) {
+                const bg = st.zones.boundaryGate;
+                const nearBoundary = Math.hypot(p.x - bg.x, p.z - bg.z) < 16.0 && p.y < 14.0;
+                st.setBoundaryGateOpen(nearBoundary);
+                if (nearBoundary && !boundaryGateWasOpen) {
+                    showBanner('AVENGERS COMPOUND 5M BOUNDARY GATE OPEN');
+                }
+                boundaryGateWasOpen = nearBoundary;
+            }
+
+            // 2. Proximity Front Lobby Doors Automation
+            const gp = st.zones.groundPortal;
+            const nearGroundGate = Math.hypot(p.x - gp.x, p.z - gp.z) < 13.5 && p.y < gp.y + 10.5;
+            st.setFrontGateOpen(nearGroundGate);
+            if (nearGroundGate && !groundGateWasOpen) {
+                showBanner('AVENGERS TOWER FRONT GATE OPEN — WELCOME INSIDE');
+            }
+            groundGateWasOpen = nearGroundGate;
+
+            // 3. Proximity Helipad Hangar Gate Automation
+            const hg = st.zones.helipadGate;
+            const qp = st.zones.quinjetPad;
+            const nearHelipadGate = (Math.hypot(p.x - hg.x, p.z - hg.z) < 17.5 || Math.hypot(p.x - qp.x, p.z - qp.z) < 18.0) && Math.abs(p.y - qp.y) < 13.0;
+            st.setHangarOpen(nearHelipadGate);
+            if (nearHelipadGate && !hangarGateWasOpen) {
+                showBanner('HELIPAD GATE OPEN — ENTER PENTHOUSE INTERIOR');
+            }
+            hangarGateWasOpen = nearHelipadGate;
+
+            // 3b. Auto-call empty circular metallic lift cab only when walking directly up to a floor doorway to enter
+            if (st.isNearLiftEntrance && st.isPlayerInLift && !st.isPlayerInLift(p) && !ironMan.isRidingLift) {
+                const entranceStopIdx = st.isNearLiftEntrance(p);
+                if (entranceStopIdx >= 0 && st.getLiftState) {
+                    const ls = st.getLiftState();
+                    const destStop = st.ELEVATOR_STOPS[entranceStopIdx];
+                    if (destStop && ls.targetFloor !== destStop.f && !ls.moving) {
+                        st.setLiftFloor(destStop.f);
+                    }
+                }
+            }
+
+            // 4. Detect V3 Floor Zones & Enable Mark I Unlock Inside Avengers Tower
+            const interior = st.getInteriorState(p);
+            const curId = interior ? interior.id : null;
+            ironMan.setStarkInteriorState(interior);
+
+            if (curId !== prevInteriorId) {
+                const scoreEl = document.getElementById('hud-score');
+                if (scoreEl) {
+                    const cCnt = trafficManager ? trafficManager.ambientVehicles.length : 26;
+                    scoreEl.textContent = interior
+                        ? interior.name.toUpperCase()
+                        : `MANHATTAN • ${cCnt} CARS • MARK I`;
+                }
+                if (interior) {
+                    showBanner(interior.inLift
+                        ? 'INSIDE GOLDEN CORNER LIFT — PRESS [L] OR SELECT FLOOR'
+                        : `INSIDE ${interior.name.toUpperCase()} (STEP IN GOLDEN CORNER LIFT FOR [L])`);
+                }
+                prevInteriorId = curId;
+                syncHudControlStates();
+            } else {
+                syncHudControlStates();
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+
+            try {
+                if (oceanSkyShaders) oceanSkyShaders.update(dt);
+            } catch (e) { console.error('oceanSkyShaders.update error:', e); }
+            try {
+                updateInteractiveStarkTower();
+            } catch (e) { console.error('updateInteractiveStarkTower error:', e); }
+            try {
+                if (cityMapResult && cityMapResult.starkTower && cityMapResult.starkTower.update) {
+                    cityMapResult.starkTower.update(dt);
+                }
+            } catch (e) { console.error('starkTower.update error:', e); }
+            try {
+                if (explosionSys) explosionSys.update(dt);
+            } catch (e) { console.error('explosionSys.update error:', e); }
+            const activeCarMesh = (ironMan && ironMan.isDriving && ironMan.drivenVehicle) ? ironMan.drivenVehicle.mesh : null;
+            try {
+                if (trafficManager && ironMan) trafficManager.update(dt, ironMan.position, activeCarMesh);
+            } catch (e) { console.error('trafficManager.update error:', e); }
+            try {
+                if (militaryBase && ironMan) militaryBase.update(dt, ironMan.position);
+            } catch (e) { console.error('militaryBase.update error:', e); }
+            try {
+                if (ironMan) ironMan.update(dt, keys, buildingColliders, missions, false);
+            } catch (e) { console.error('ironMan.update error:', e); }
+            try {
+                if (missions) missions.update(dt, ironMan, buildingColliders);
+            } catch (e) { console.error('missions.update error:', e); }
+            try {
+                if (enhancements) enhancements.update(dt, ironMan, missions, showBanner);
+            } catch (e) { console.error('enhancements.update error:', e); }
+
+            try {
+                updateHUDAndRadar(dt);
+            } catch (e) { console.error('updateHUDAndRadar error:', e); }
+            try {
+                renderer.render(scene, camera);
+            } catch (e) { console.error('renderer.render error:', e); }
+        }
+    </script>
+</body>
+
+</html>

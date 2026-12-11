@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iron Man Mark I — Realistic Suit Showcase</title>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "./js/vendor/three.module.min.js"
+            }
+        }
+    </script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --cave-bg: #0a0806;
+            --steel: #b45309;
+            --steel-glow: #fbbf24;
+            --reactor: #7dd3fc;
+            --text: #f3f4f6;
+            --muted: #9ca3af;
+        }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            background: var(--cave-bg);
+            color: var(--text);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* ===== LOADING SCREEN ===== */
+        #loader {
+            position: fixed;
+            inset: 0;
+            background: #0a0806;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            z-index: 1000;
+            transition: opacity 0.6s ease;
+        }
+        .forge-ring {
+            width: 60px;
+            height: 60px;
+            border: 3px solid #2d2520;
+            border-top-color: var(--steel-glow);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #loader h1 {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            color: var(--steel-glow);
+            text-transform: uppercase;
+        }
+        #loader p {
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        /* ===== MAIN LAYOUT ===== */
+        #app {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            opacity: 0;
+            transition: opacity 0.6s ease;
+        }
+
+        #viewport {
+            flex: 1;
+            position: relative;
+            min-width: 0;
+        }
+        #canvas3d {
+            width: 100%;
+            height: 100%;
+            display: block;
+            background: radial-gradient(circle at center, #1a140e 0%, #0a0806 100%);
+        }
+
+        /* ===== LEFT PANEL - ACTIONS & CONTROLS ===== */
+        #left-panel {
+            width: 340px;
+            background: linear-gradient(180deg, #12100e 0%, #0c0a08 100%);
+            border-right: 1px solid #262420;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+        .panel-header {
+            padding: 16px;
+            border-bottom: 1px solid #262420;
+            background: linear-gradient(180deg, #1a1714 0%, #12100e 100%);
+        }
+        .panel-header h1 {
+            font-size: 15px;
+            font-weight: 800;
+            color: #fde68a;
+            letter-spacing: 0.5px;
+        }
+        .panel-header p {
+            font-size: 10px;
+            color: var(--muted);
+            margin-top: 3px;
+        }
+        .panel-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px 16px 20px;
+        }
+        .sec-title {
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: var(--steel-glow);
+            text-transform: uppercase;
+            margin: 14px 0 8px;
+        }
+        .sec-title:first-child { margin-top: 0; }
+
+        .action-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            margin-bottom: 14px;
+        }
+        .action-btn {
+            background: #1c1917;
+            border: 1px solid #332e29;
+            border-radius: 7px;
+            padding: 8px 6px;
+            color: #e7e5e4;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.14s;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .action-btn:hover { background: #292524; border-color: var(--steel-glow); }
+        .action-btn.active {
+            background: #92400e;
+            border-color: var(--steel-glow);
+            color: #ffffff;
+        }
+        .action-btn .kbd {
+            font-size: 8px;
+            color: var(--muted);
+            font-family: monospace;
+        }
+
+        .spec-card {
+            background: #1a1715;
+            border: 1px solid #2e2924;
+            border-radius: 8px;
+            padding: 9px 10px;
+            font-size: 10px;
+            line-height: 1.5;
+            color: #d6d3d1;
+            margin-bottom: 10px;
+        }
+        .spec-row {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px dashed #2e2924;
+            padding: 3px 0;
+        }
+        .spec-row:last-child { border-bottom: none; }
+        .spec-row span { color: var(--muted); }
+        .spec-row strong { color: var(--steel-glow); }
+
+        .telemetry-live {
+            background: #0d0b09;
+            border: 1px solid #262420;
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 14px;
+        }
+        .telemetry-live .tel-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 10px;
+        }
+        .telemetry-live .tel-row .val {
+            font-family: monospace;
+            color: var(--reactor);
+            font-weight: 700;
+        }
+
+        /* ===== RIGHT PANEL - FEATURES & INFO ===== */
+        #right-panel {
+            width: 360px;
+            background: linear-gradient(180deg, #0f0d0b 0%, #0a0806 100%);
+            border-left: 1px solid #1c1917;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+        .feature-card {
+            background: #141210;
+            border: 1px solid #262420;
+            border-radius: 8px;
+            padding: 12px;
+            margin: 10px 16px;
+        }
+        .feature-card h3 {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--steel-glow);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .feature-card p {
+            font-size: 10.5px;
+            color: var(--muted);
+            line-height: 1.5;
+            margin-bottom: 8px;
+        }
+        .feature-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .feature-item {
+            background: #0d0b09;
+            border: 1px solid #22201e;
+            border-radius: 6px;
+            padding: 8px;
+            font-size: 9.5px;
+            color: #e7e5e4;
+        }
+        .feature-item strong { color: var(--reactor); }
+
+        /* ===== HUD OVERLAY ===== */
+        .hud {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            background: rgba(10, 8, 6, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(180, 83, 9, 0.35);
+            border-radius: 10px;
+            padding: 12px 14px;
+            pointer-events: none;
+            z-index: 50;
+            min-width: 280px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.7);
+        }
+        .hud-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #78350f, #b45309);
+            color: #fef3c7;
+            font-size: 8.5px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 4px;
+            letter-spacing: 0.6px;
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            margin-bottom: 6px;
+        }
+        .hud h2 {
+            font-size: 13px;
+            font-weight: 800;
+            color: #fde68a;
+            margin: 0 0 4px;
+        }
+        .hud .meta {
+            font-size: 9.5px;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+        .tel-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+        }
+        .tel-box {
+            background: #141210;
+            border: 1px solid #262420;
+            border-radius: 6px;
+            padding: 4px 6px;
+        }
+        .tel-box span {
+            display: block;
+            font-size: 8px;
+            color: var(--muted);
+            text-transform: uppercase;
+        }
+        .tel-box strong {
+            font-size: 10.5px;
+            color: var(--reactor);
+            font-family: monospace;
+        }
+
+        /* ===== CONTROLS HINT ===== */
+        #controls-hint {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 8, 6, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(180, 83, 9, 0.35);
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 10px;
+            color: var(--muted);
+            z-index: 50;
+            pointer-events: none;
+        }
+        #controls-hint kbd {
+            background: #262420;
+            border: 1px solid #44403c;
+            border-radius: 4px;
+            padding: 1px 5px;
+            font-family: monospace;
+            font-size: 9px;
+            color: #fde68a;
+            margin: 0 2px;
+        }
+
+        .pill-btn {
+            background: #1c1917;
+            border: 1px solid #332e29;
+            border-radius: 7px;
+            padding: 8px 6px;
+            color: #e7e5e4;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.14s;
+            text-align: center;
+            width: 100%;
+        }
+        .pill-btn:hover { background: #292524; border-color: var(--steel-glow); }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0a0806; }
+        ::-webkit-scrollbar-thumb { background: #262420; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3f3a35; }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="forge-ring"></div>
+        <h1>Forging Mark I</h1>
+        <p id="loader-msg">Heating scrap steel...</p>
+    </div>
+
+    <div id="app">
+        <div id="viewport">
+            <canvas id="canvas3d"></canvas>
+
+            <div class="hud">
+                <span class="hud-badge">MARK I CAVE PROTOTYPE</span>
+                <h2>Iron Man Mark I</h2>
+                <div class="meta" id="hud-meta">91-bone rig • Hammered steel armor • Arc reactor active</div>
+                <div class="tel-grid">
+                    <div class="tel-box"><span>Arc Reactor</span><strong id="val-core">100%</strong></div>
+                    <div class="tel-box"><span>Flame Charge</span><strong id="val-flame">0%</strong></div>
+                    <div class="tel-box"><span>Speed</span><strong id="val-spd">0.0 m/s</strong></div>
+                </div>
+            </div>
+
+            <div id="controls-hint">
+                <kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>Space</kbd> Jump &nbsp;
+                <kbd>C</kbd> Crouch &nbsp; <kbd>F</kbd> Flamethrower &nbsp; <kbd>Q</kbd> Wrist Rocket &nbsp;
+                <kbd>V</kbd> Punch &nbsp; <kbd>H</kbd> Faceplate &nbsp; <kbd>U</kbd> Cutaway
+            </div>
+        </div>
+
+        <aside id="left-panel">
+            <div class="panel-header">
+                <h1>🔩 Mark I Suit Studio</h1>
+                <p>Realistic cave prototype armor — full control</p>
+            </div>
+            <div class="panel-scroll">
+                <div class="sec-title">🎯 Suit Actions</div>
+                <div class="action-grid">
+                    <button class="action-btn active" data-act="idle">Heavy Stand<span class="kbd">IDLE</span></button>
+                    <button class="action-btn" data-act="walk">Stomp Walk<span class="kbd">WASD</span></button>
+                    <button class="action-btn" data-act="run">Charge Run<span class="kbd">Shift</span></button>
+                    <button class="action-btn" data-act="jump">Jump-Jet Hop<span class="kbd">Space</span></button>
+                    <button class="action-btn" data-act="crouch">Armor Brace<span class="kbd">C</span></button>
+                    <button class="action-btn" data-act="salute">Gauntlet Salute<span class="kbd">V</span></button>
+                    <button class="action-btn" data-act="flame">Dual Flamethrower<span class="kbd">F</span></button>
+                    <button class="action-btn" data-act="rocket">Wrist Rocket<span class="kbd">Q</span></button>
+                </div>
+
+                <div class="sec-title">🛡️ Armor State</div>
+                <div class="grid-2" style="display:grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;">
+                    <button class="pill-btn" id="btn-faceplate">Mask: Closed [H]</button>
+                    <button class="pill-btn" id="btn-cutaway">Armor: Full [U]</button>
+                </div>
+
+                <div class="spec-card">
+                    <div class="spec-row"><span>Weight</span><strong>~680 kg</strong></div>
+                    <div class="spec-row"><span>Material</span><strong>Scrap Jericho Steel</strong></div>
+                    <div class="spec-row"><span>Core</span><strong>Palladium Arc Reactor</strong></div>
+                    <div class="spec-row"><span>Propulsion</span><strong>Twin Jump Thrusters</strong></div>
+                    <div class="spec-row"><span>Weapons</span><strong>Flamethrower • Rocket • Piston</strong></div>
+                </div>
+
+                <div class="telemetry-live">
+                    <div style="font-size:8px; font-weight:800; color:var(--steel-glow); text-transform:uppercase; margin-bottom:6px;">Live Telemetry</div>
+                    <div class="tel-row"><span>Reactor Output</span><strong class="val" id="tel-core">100%</strong></div>
+                    <div class="tel-row"><span>Flame Pressure</span><strong class="val" id="tel-flame">0%</strong></div>
+                    <div class="tel-row"><span>Impact Recovery</span><strong class="val" id="tel-impact">0%</strong></div>
+                    <div class="tel-row"><span>Pistons Live</span><strong class="val" id="tel-pistons">4</strong></div>
+                </div>
+            </div>
+        </aside>
+
+        <aside id="right-panel">
+            <div class="feature-card">
+                <h3>⚡ Arc Reactor Lighting</h3>
+                <p>Dynamic palladium core pulse that reacts to weapon charge, overdrive, and breathing. The 4-bar iron grate protects the reactor while casting warm cave light across Tony's chest plate.</p>
+                <div class="feature-grid">
+                    <div class="feature-item"><strong>Breathing Pulse:</strong> Subtle idle glow variation</div>
+                    <div class="feature-item"><strong>Weapon Surge:</strong> Intensity spikes when charging</div>
+                    <div class="feature-item"><strong>Overdrive:</strong> Maximum brightness mode</div>
+                    <div class="feature-item"><strong>Grate Shadows:</strong> Cross-bar shadow patterns</div>
+                </div>
+            </div>
+
+            <div class="feature-card">
+                <h3>🔥 Retractable Flamethrower</h3>
+                <p>Dual forearm nozzles deploy from the right gauntlet when charging. Flame particles emit with realistic flicker, heat distortion, and dynamic point-light casting orange glow across the armor.</p>
+                <div class="feature-grid">
+                    <div class="feature-item"><strong>Deploy/Retract:</strong> Nozzle extends on charge</div>
+                    <div class="feature-item"><strong>Particle FX:</strong> Ember + smoke trails</div>
+                    <div class="feature-item"><strong>Dynamic Light:</strong> Flickering orange point light</div>
+                    <div class="feature-item"><strong>Arm Pose:</strong> Palm thrusts forward</div>
+                </div>
+            </div>
+
+            <div class="feature-card">
+                <h3>🦵 Heavy Armor Physics</h3>
+                <p>680kg of scrap steel with real momentum, weight transfer, and deceleration. Each footfall compresses the knees, sends dust particles flying, and shifts the torso laterally during turns.</p>
+                <div class="feature-grid">
+                    <div class="feature-item"><strong>Momentum:</strong> Accel/decel curves</div>
+                    <div class="feature-item"><strong>Knee Compression:</strong> Landing impact absorption</div>
+                    <div class="feature-item"><strong>Weight Shift:</strong> Lean into turns</div>
+                    <div class="feature-item"><strong>Foot Plant:</strong> Gait-based step timing</div>
+                </div>
+            </div>
+
+            <div class="feature-card">
+                <h3>👁️ Face & Hand Moments</h3>
+                <p>Autonomous blinking, eye saccades inside the visor slits, and combat brow lowering. Articulated gauntlet fingers curl naturally. Wrist rockets and piston punches snap forward with weight.</p>
+                <div class="feature-grid">
+                    <div class="feature-item"><strong>Blinking:</strong> Autonomous eye cycles</div>
+                    <div class="feature-item"><strong>Saccades:</strong> Eyes dart in helmet slits</div>
+                    <div class="feature-item"><strong>Finger Curl:</strong> Individual digit articulation</div>
+                    <div class="feature-item"><strong>Weapon Snap:</strong> Punch/rocket aim poses</div>
+                </div>
+            </div>
+
+            <div class="feature-card">
+                <h3>🎭 Body Motions</h3>
+                <p>Natural counter-swing gait with arm/leg opposition, pelvic dip on each step, head bob synchronized to stride, and torso lean during acceleration. Breathing chest expansion in idle.</p>
+                <div class="feature-grid">
+                    <div class="feature-item"><strong>Counter-Swing:</strong> Arms oppose leg stride</div>
+                    <div class="feature-item"><strong>Pelvic Dip:</strong> Weight transfer per step</div>
+                    <div class="feature-item"><strong>Head Bob:</strong> Stride-synchronized vertical</div>
+                    <div class="feature-item"><strong>Breathing:</strong> Chest expands/contracts</div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from './js/vendor/controls/OrbitControls.js';
+        import { RoomEnvironment } from './js/vendor/environments/RoomEnvironment.js';
+        import { Mark1SuitController } from './js/ironman_mark1_controller.js';
+
+        let scene, camera, renderer, orbit, clock, mark1;
+        let camMode = 'orbit';
+        const keys = {};
+
+        init();
+
+        function init() {
+            clock = new THREE.Clock();
+            const viewport = document.getElementById('viewport');
+            const canvas = document.getElementById('canvas3d');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0806);
+            scene.fog = new THREE.FogExp2(0x0a0806, 0.025);
+
+            camera = new THREE.PerspectiveCamera(40, viewport.clientWidth / viewport.clientHeight, 0.05, 200);
+            camera.position.set(0.45, 1.4, 2.8);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.1;
+
+            const pmrem = new THREE.PMREMGenerator(renderer);
+            scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
+            scene.environmentIntensity = 0.9;
+
+            orbit = new OrbitControls(camera, renderer.domElement);
+            orbit.enableDamping = true;
+            orbit.dampingFactor = 0.08;
+            orbit.target.set(0, 1.05, 0);
+            orbit.minDistance = 0.5;
+            orbit.maxDistance = 14.0;
+            orbit.maxPolarAngle = Math.PI / 2 - 0.02;
+
+            scene.add(new THREE.HemisphereLight(0xd6d3d1, 0x292018, 0.8));
+
+            const keyLight = new THREE.DirectionalLight(0xffedd5, 1.6);
+            keyLight.position.set(3, 4, 3.5);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.set(1024, 1024);
+            keyLight.shadow.bias = -0.0005;
+            scene.add(keyLight);
+
+            const fillLight = new THREE.DirectionalLight(0x94a3b8, 0.7);
+            fillLight.position.set(-3.5, 2.5, 2);
+            scene.add(fillLight);
+
+            const forgeGlow = new THREE.PointLight(0xea580c, 1.1, 7);
+            forgeGlow.position.set(-1.8, 0.5, -1.5);
+            scene.add(forgeGlow);
+
+            const floorTex = buildCaveTexture();
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(100, 100),
+                new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.92, metalness: 0.06 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            mark1 = new Mark1SuitController(scene, camera);
+
+            mark1.onStatus = (msg) => {
+                document.getElementById('loader-msg').textContent = msg;
+            };
+            mark1.onLoaded = (ctrl) => {
+                setTimeout(() => {
+                    document.getElementById('loader').style.opacity = '0';
+                    setTimeout(() => {
+                        document.getElementById('loader').style.display = 'none';
+                        document.getElementById('app').style.opacity = '1';
+                    }, 600);
+                }, 400);
+
+                document.getElementById('hud-meta').textContent = `91-Bone Rig • Hammered Steel + ${ctrl.getTelemetry().pistons} Live Pistons • Arc Reactor Online`;
+                if (!mark1) return;
+                clock.getDelta();
+                animate();
+            };
+
+            buildUI();
+            setupKeyboard();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = viewport.clientWidth / viewport.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+            });
+        }
+
+        function buildCaveTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const g = c.getContext('2d');
+            g.fillStyle = '#14100d';
+            g.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 2500; i++) {
+                const x = (i * 197) % 512;
+                const y = (i * 311) % 512;
+                g.fillStyle = i % 3 === 0 ? 'rgba(6,5,4,0.5)' : 'rgba(45,38,32,0.2)';
+                g.fillRect(x, y, 3, 3);
+            }
+            const t = new THREE.CanvasTexture(c);
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.repeat.set(25, 25);
+            t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+        }
+
+        function buildUI() {
+            document.querySelectorAll('#left-panel .action-btn').forEach(btn => {
+                btn.onclick = () => {
+                    const act = btn.dataset.act;
+                    document.querySelectorAll('#left-panel .action-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    if (mark1 && mark1.isReady) mark1.triggerAction(act);
+                };
+            });
+
+            document.getElementById('btn-faceplate').onclick = () => {
+                if (!mark1 || !mark1.isReady) return;
+                const open = mark1.toggleFaceplate();
+                document.getElementById('btn-faceplate').textContent = `Mask: ${open ? 'Open' : 'Closed'} [H]`;
+            };
+
+            document.getElementById('btn-cutaway').onclick = () => {
+                if (!mark1 || !mark1.isReady) return;
+                const cut = mark1.toggleCutaway();
+                document.getElementById('btn-cutaway').textContent = `Armor: ${cut ? 'Cutaway' : 'Full'} [U]`;
+            };
+
+            window.addEventListener('keydown', e => {
+                const k = e.key.toLowerCase();
+                if (e.code === 'Space') { e.preventDefault(); keys[' '] = true; }
+                else keys[k] = true;
+                if (k === 'shift') keys['shift'] = true;
+                if (k === 'h' && document.getElementById('btn-faceplate')) document.getElementById('btn-faceplate').click();
+                if (k === 'u' && document.getElementById('btn-cutaway')) document.getElementById('btn-cutaway').click();
+            });
+            window.addEventListener('keyup', e => {
+                const k = e.key.toLowerCase();
+                if (e.code === 'Space') keys[' '] = false;
+                else keys[k] = false;
+                if (k === 'shift') keys['shift'] = false;
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+
+            if (mark1 && mark1.isReady) {
+                mark1.update(dt, keys);
+
+                const tel = mark1.getTelemetry();
+                document.getElementById('val-core').textContent = mark1.overdriveCore ? 'OVERDRIVE' : '100%';
+                document.getElementById('val-flame').textContent = Math.round(mark1.flameCharge * 100) + '%';
+                document.getElementById('val-spd').textContent = tel.speed.toFixed(1) + ' m/s';
+
+                document.getElementById('tel-core').textContent = mark1.overdriveCore ? 'OVERDRIVE' : '100%';
+                document.getElementById('tel-flame').textContent = Math.round(mark1.flameCharge * 100) + '%';
+                document.getElementById('tel-impact').textContent = Math.round(mark1.impactRecovery * 100) + '%';
+                document.getElementById('tel-pistons').textContent = tel.pistons + ' LIVE';
+
+                orbit.update();
+            }
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
